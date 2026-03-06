@@ -80,3 +80,44 @@ exports.getPurchasedBlogs = async (req, res) => {
   }));
   res.json({ success: true, data: mapped });
 };
+
+/** Admin: get enrollments for a specific user by id */
+exports.getEnrollmentsForUser = async (req, res) => {
+  const user = await User.findById(req.params.id).lean();
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+  const enrollments = await Enrollment.find({ userId: req.params.id })
+    .populate('educationId', 'title description thumbnail contentLink category')
+    .sort({ enrollDate: -1 })
+    .lean();
+  const mapped = enrollments.map((e) => ({
+    id: e._id.toString(),
+    educationId: e.educationId?._id?.toString(),
+    title: e.educationId?.title,
+    category: e.educationId?.category,
+    enrollDate: e.enrollDate,
+  }));
+  res.json({ success: true, data: mapped });
+};
+
+/** Admin: get purchased blogs for a specific user by id */
+exports.getPurchasedBlogsForUser = async (req, res) => {
+  const user = await User.findById(req.params.id).lean();
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+  const purchases = await Purchase.find({ userId: req.params.id, paymentStatus: 'completed' })
+    .populate('blogId', 'title author price')
+    .sort({ purchaseDate: -1 })
+    .lean();
+  const mapped = purchases.map((p) => ({
+    id: p._id.toString(),
+    blogId: p.blogId?._id?.toString(),
+    title: p.blogId?.title,
+    author: p.blogId?.author,
+    amount: p.amount ?? p.price,
+    purchaseDate: p.purchaseDate,
+  }));
+  res.json({ success: true, data: mapped });
+};

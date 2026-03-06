@@ -13,8 +13,8 @@ const patientCareRoutes = require('./routes/patientCareRoutes');
 const blogRoutes = require('./routes/blogRoutes');
 const educationRoutes = require('./routes/educationRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
-const cmsRoutes = require('./routes/cmsRoutes');
 const statsRoutes = require('./routes/statsRoutes');
+const contactRoutes = require('./routes/contactRoutes');
 
 connectDB();
 
@@ -35,8 +35,8 @@ app.use('/api/patient-care', patientCareRoutes);
 app.use('/api/blogs', blogRoutes);
 app.use('/api/education', educationRoutes);
 app.use('/api/payments', paymentRoutes);
-app.use('/api/cms', cmsRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/contact', contactRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, message: 'Best of IDs API' });

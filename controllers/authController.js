@@ -85,6 +85,7 @@ exports.getMe = async (req, res) => {
       role: u.role,
       roleType: u.roleType,
       phone: u.phone,
+      avatar: u.avatar,
       createdAt: u.createdAt,
     },
   });
