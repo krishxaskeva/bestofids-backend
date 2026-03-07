@@ -10,13 +10,14 @@ function getCloudinaryConfig() {
 
 const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
 if (!cloudName || !apiKey || !apiSecret) {
-  console.warn('Warning: CLOUDINARY_CLOUD_NAME, API_KEY, or API_SECRET is missing. Image uploads will be skipped.');
+  console.warn('[Cloudinary] Not configured — CLOUDINARY_CLOUD_NAME, API_KEY, or API_SECRET missing. Image uploads will be skipped.');
 } else {
   cloudinary.config({
     cloud_name: cloudName,
     api_key: apiKey,
     api_secret: apiSecret,
   });
+  console.log('[Cloudinary] Connected — cloud_name:', cloudName);
 }
 
 async function uploadImage(base64DataOrBuffer, folder = 'bestofids') {
@@ -24,10 +25,12 @@ async function uploadImage(base64DataOrBuffer, folder = 'bestofids') {
     return null;
   }
   try {
+    console.log('Uploading file to Cloudinary');
     const result = await cloudinary.uploader.upload(base64DataOrBuffer, { folder });
+    console.log('Upload success:', result.secure_url);
     return result.secure_url;
   } catch (err) {
-    console.error('Cloudinary upload error:', err);
+    console.error('Cloudinary upload failed:', err);
     return null;
   }
 }
@@ -44,15 +47,17 @@ async function uploadFile(filePath, publicId, folder = 'bestofids/public') {
     return null;
   }
   try {
+    console.log('Uploading file to Cloudinary:', publicId);
     const result = await cloudinary.uploader.upload(filePath, {
       folder,
       public_id: publicId,
       use_filename: false,
       unique_filename: false,
     });
+    console.log('Upload success:', result.secure_url);
     return result;
   } catch (err) {
-    console.error('Cloudinary upload error:', err);
+    console.error('Cloudinary upload failed:', err);
     return null;
   }
 }

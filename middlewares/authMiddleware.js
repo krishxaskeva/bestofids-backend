@@ -16,8 +16,13 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'User not found' });
     }
     req.user = user;
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('JWT verified for user:', req.user._id?.toString?.() || req.user.id);
+    }
     next();
   } catch (err) {
+    console.error('Error in protect (authMiddleware):', err.message);
+    console.error(err.stack);
     return res.status(401).json({ success: false, message: 'Invalid or expired token' });
   }
 };
@@ -32,8 +37,15 @@ const optionalAuth = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(decoded.id).select('-password');
-    if (user) req.user = user;
-  } catch (_) {}
+    if (user) {
+      req.user = user;
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('OptionalAuth: JWT verified for user:', user._id?.toString?.() || user.id);
+      }
+    }
+  } catch (err) {
+    console.error('OptionalAuth token verification failed:', err.message);
+  }
   next();
 };
 

@@ -11,6 +11,7 @@ const SUBJECT_BY_TYPE = {
 router.post('/', async (req, res) => {
   try {
     const { name, email, message, type } = req.body;
+    console.log('[Contact] Inquiry received at', new Date().toISOString(), 'type:', type);
     if (!name || !email || !message || !type) {
       return res.status(400).json({ success: false, message: 'Missing required fields' });
     }
@@ -27,7 +28,7 @@ router.post('/', async (req, res) => {
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('Contact/inquiry email failed:', err);
-    return res.status(500).json({ success: false });
+    return res.status(500).json({ success: false, message: 'Failed to send your message. Please try again later.' });
   }
 });
 

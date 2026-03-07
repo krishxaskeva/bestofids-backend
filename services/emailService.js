@@ -1,14 +1,25 @@
 const nodemailer = require('nodemailer');
 
+const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
+const smtpPort = Number(process.env.SMTP_PORT) || 587;
+const smtpUser = process.env.SMTP_USER || process.env.SMTP_EMAIL;
+const smtpPass = process.env.SMTP_PASS || process.env.SMTP_PASSWORD;
+
 const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: Number(process.env.SMTP_PORT) || 587,
+  host: smtpHost,
+  port: smtpPort,
   secure: process.env.SMTP_PORT === '465',
   auth: {
-    user: process.env.SMTP_USER || process.env.SMTP_EMAIL,
-    pass: process.env.SMTP_PASS || process.env.SMTP_PASSWORD,
+    user: smtpUser,
+    pass: smtpPass,
   },
 });
+
+if (smtpUser && smtpPass) {
+  console.log('[SMTP] Configured — host:', smtpHost, 'port:', smtpPort, 'user:', smtpUser);
+} else {
+  console.warn('[SMTP] Not configured — SMTP_USER/SMTP_EMAIL or SMTP_PASS/SMTP_PASSWORD missing. Password reset and contact emails will fail.');
+}
 
 const FROM = process.env.SMTP_FROM || process.env.SMTP_EMAIL || process.env.SMTP_USER || 'noreply@bestofids.com';
 
@@ -82,4 +93,21 @@ async function sendInquiryEmail(name, email, message, subject) {
   });
 }
 
-module.exports = { sendPasswordResetOtp, sendInquiryEmail };
+/**
+ * Verify SMTP connection (call on startup to confirm email is working).
+ * @returns {Promise<void>}
+ */
+async function verifyEmailConnection() {
+  if (!smtpUser || !smtpPass) {
+    console.log('[SMTP] Skip verify — not configured');
+    return;
+  }
+  try {
+    await transporter.verify();
+    console.log('[SMTP] Connection verified — ready to send mail');
+  } catch (err) {
+    console.error('[SMTP] Connection verify failed:', err.message);
+  }
+}
+
+module.exports = { sendPasswordResetOtp, sendInquiryEmail, verifyEmailConnection };
