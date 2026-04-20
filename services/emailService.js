@@ -24,6 +24,7 @@ if (smtpUser && smtpPass) {
 const FROM = process.env.SMTP_FROM || process.env.SMTP_EMAIL || process.env.SMTP_USER || 'noreply@bestofids.com';
 
 const INQUIRY_TO = 'bestof.ids30@gmail.com';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || INQUIRY_TO;
 
 /**
  * Send OTP email for password reset.
@@ -59,37 +60,162 @@ async function sendPasswordResetOtp(to, otp) {
   });
 }
 
-/**
- * Send inquiry/contact form email (ID opinion request or partnership).
- * @param {string} name - Sender name
- * @param {string} email - Sender email (used as reply-to)
- * @param {string} message - Message body
- * @param {string} subject - Email subject (e.g. "New ID Opinion Request" or "New Partnership Inquiry")
- * @returns {Promise<void>}
- */
-async function sendInquiryEmail(name, email, message, subject) {
-  const html = `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 560px; margin: 0 auto;">
-  <p><strong>From:</strong> ${name} &lt;${email}&gt;</p>
-  <p><strong>Message:</strong></p>
-  <p style="white-space: pre-wrap;">${message.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>
-  <p style="margin-top: 24px; color: #666; font-size: 0.9em;">Sent via Best of IDS website contact form.</p>
-</body>
-</html>
-  `.trim();
+function escapeHtml(value) {
+  return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
-  const text = `From: ${name} <${email}>\n\nMessage:\n\n${message}\n\n---\nSent via Best of IDS website contact form.`;
+function asHtmlLines(value) {
+  return escapeHtml(value).replace(/\r?\n/g, '<br />');
+}
+
+function generateEmailTemplate(data, type) {
+  const submittedAt = new Date().toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hour12: true,
+  });
+
+  const typeConfig = {
+    appointment: {
+      title: 'New Appointment Request',
+      intro: 'You have received a new request from Best of IDs website.',
+      fields: [
+        ['Name', data.name],
+        ['Email', data.email],
+        ['Phone', data.phone || 'N/A'],
+        ['Preferred Date', data.preferredDate || 'N/A'],
+      ],
+    },
+    'contact-us': {
+      title: 'New Contact Inquiry',
+      intro: 'You have received a new request from Best of IDs website.',
+      fields: [
+        ['Name', data.name],
+        ['Email', data.email],
+        ['Subject', data.subject || 'General Inquiry'],
+      ],
+    },
+    partnership: {
+      title: 'New Partnership Inquiry',
+      intro: 'You have received a new request from Best of IDs website.',
+      fields: [
+        ['Name', data.name],
+        ['Email', data.email],
+        ['Organization', data.organization || 'N/A'],
+      ],
+    },
+    'payment-link': {
+      title: 'New Payment Link Request',
+      intro: 'You have received a new payment link request from Best of IDs website.',
+      fields: [
+        ['Name', data.name],
+        ['Email', data.email],
+        ['Phone', data.phone || 'N/A'],
+        ['Blog Title', data.blogTitle || 'N/A'],
+        ['Amount', data.amount ? `₹${data.amount}` : 'N/A'],
+      ],
+    },
+    'id-opinion': {
+      title: 'New ID Opinion Request',
+      intro: 'You have received a new request from Best of IDs website.',
+      fields: [
+        ['Name', data.name],
+        ['Email', data.email],
+      ],
+    },
+  };
+
+  const cfg = typeConfig[type] || typeConfig['contact-us'];
+  const rows = [
+    ...cfg.fields,
+    ['Date', submittedAt],
+  ]
+    .map(
+      ([label, value]) => `
+      <tr>
+        <td style="padding:8px 0; font-weight:bold; color:#1f2937; width:150px; vertical-align:top;">${escapeHtml(label)}:</td>
+        <td style="padding:8px 0; color:#374151; vertical-align:top;">${escapeHtml(value)}</td>
+      </tr>`
+    )
+    .join('');
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(cfg.title)}</title>
+</head>
+<body style="margin:0; padding:0;">
+  <div style="font-family:Arial, sans-serif; padding:20px; background-color:#f6f8fb;">
+    <div style="max-width:600px; margin:auto; background:#ffffff; border-radius:10px; padding:24px; border:1px solid #e5e7eb;">
+      <h2 style="color:#0f766e; margin:0 0 10px 0; font-size:24px;">${escapeHtml(cfg.title)}</h2>
+      <p style="color:#555; margin:0 0 20px 0; line-height:1.6;">
+        ${escapeHtml(cfg.intro)}
+      </p>
+      <hr style="border:none; border-top:1px solid #eee;" />
+      <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%; margin-top:20px; border-collapse:collapse;">
+        ${rows}
+      </table>
+      <div style="margin-top:20px;">
+        <p style="font-weight:bold; margin:0 0 8px 0; color:#1f2937;">Message:</p>
+        <div style="background:#f9fafb; padding:12px; border-radius:6px; border:1px solid #e5e7eb; color:#374151; line-height:1.6;">
+          ${asHtmlLines(data.message || '')}
+        </div>
+      </div>
+      <hr style="margin:24px 0; border:none; border-top:1px solid #eee;" />
+      <p style="font-size:12px; color:#888; margin:0;">
+        This email was sent from Best of IDs website contact form.
+      </p>
+    </div>
+  </div>
+</body>
+</html>`.trim();
+}
+
+async function sendInquiryEmail(data, type) {
+  const titleByType = {
+    appointment: 'Appointment',
+    'contact-us': 'Contact',
+    partnership: 'Partnership',
+    'payment-link': 'Payment Link',
+    'id-opinion': 'ID Opinion',
+  };
+  const prettyType = titleByType[type] || 'Contact';
+  const subject = `New ${prettyType} Request`;
+  const submittedAt = new Date().toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hour12: true,
+  });
+  const text = [
+    `${subject}`,
+    ''.padEnd(subject.length, '='),
+    '',
+    `Name: ${data.name || 'N/A'}`,
+    `Email: ${data.email || 'N/A'}`,
+    data.phone ? `Phone: ${data.phone}` : null,
+    data.preferredDate ? `Preferred Date: ${data.preferredDate}` : null,
+    data.subject ? `Subject: ${data.subject}` : null,
+    data.organization ? `Organization: ${data.organization}` : null,
+    data.blogTitle ? `Blog Title: ${data.blogTitle}` : null,
+    data.amount ? `Amount: ₹${data.amount}` : null,
+    `Date: ${submittedAt}`,
+    '',
+    'Message:',
+    `${data.message || ''}`,
+    '',
+    'This email was sent from Best of IDs website contact form.',
+  ].filter(Boolean).join('\n');
 
   await transporter.sendMail({
-    from: FROM,
-    to: INQUIRY_TO,
-    replyTo: email,
+    from: `"Best of IDs" <no-reply@bestofids.in>`,
+    to: ADMIN_EMAIL,
+    replyTo: data.email || undefined,
     subject,
     text,
-    html,
+    html: generateEmailTemplate(data, type),
   });
 }
 
@@ -110,4 +236,4 @@ async function verifyEmailConnection() {
   }
 }
 
-module.exports = { sendPasswordResetOtp, sendInquiryEmail, verifyEmailConnection };
+module.exports = { sendPasswordResetOtp, sendInquiryEmail, verifyEmailConnection, generateEmailTemplate };
