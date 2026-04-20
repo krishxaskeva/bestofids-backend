@@ -53,6 +53,18 @@ async function start() {
   const app = express();
   const PORT = process.env.PORT || 5005;
 
+  // Behind reverse proxies (Nginx/PM2/Cloud), trust X-Forwarded-* so
+  // express-rate-limit can identify client IPs correctly.
+  const trustProxyRaw = String(process.env.TRUST_PROXY || '').trim().toLowerCase();
+  const trustProxy =
+    trustProxyRaw === 'true' || trustProxyRaw === '1'
+      ? true
+      : trustProxyRaw === 'false' || trustProxyRaw === '0'
+        ? false
+        : process.env.NODE_ENV === 'production';
+  app.set('trust proxy', trustProxy);
+  console.log('[Express] trust proxy =', trustProxy);
+
   // Allow frontend origin(s) - support dev (3000/4173) and preview (4173)
   const allowedOrigins = [
     process.env.FRONTEND_URL,

@@ -4,6 +4,7 @@ const { sendInquiryEmail } = require('../services/emailService');
 const router = express.Router();
 
 const ALLOWED_TYPES = new Set(['id-opinion', 'partnership', 'contact-us', 'appointment', 'payment-link']);
+const CONTACT_SEND_TIMEOUT_MS = Number(process.env.CONTACT_SEND_TIMEOUT_MS) || 15000;
 
 router.post('/', async (req, res) => {
   try {
@@ -19,14 +20,18 @@ router.post('/', async (req, res) => {
       blogTitle,
       amount,
     } = req.body;
+    const normalizedType = String(type || '').trim().toLowerCase();
     console.log('[Contact] Inquiry received at', new Date().toISOString(), 'type:', type);
     if (!name || !email || !message || !type) {
       return res.status(400).json({ success: false, message: 'Missing required fields' });
     }
-    if (!ALLOWED_TYPES.has(type)) {
-      return res.status(400).json({ success: false, message: 'Invalid type' });
+    if (!ALLOWED_TYPES.has(normalizedType)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid type "${String(type)}". Allowed types: ${Array.from(ALLOWED_TYPES).join(', ')}`,
+      });
     }
-    await sendInquiryEmail(
+    const sendPromise = sendInquiryEmail(
       {
         name: String(name).trim(),
         email: String(email).trim(),
@@ -38,8 +43,14 @@ router.post('/', async (req, res) => {
         blogTitle: blogTitle ? String(blogTitle).trim() : '',
         amount: amount != null ? String(amount).trim() : '',
       },
-      type
+      normalizedType
     );
+    await Promise.race([
+      sendPromise,
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error(`Email send timed out after ${CONTACT_SEND_TIMEOUT_MS}ms`)), CONTACT_SEND_TIMEOUT_MS)
+      ),
+    ]);
     return res.status(200).json({ success: true });
   } catch (err) {
     console.error('Contact/inquiry email failed:', err);

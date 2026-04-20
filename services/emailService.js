@@ -9,6 +9,10 @@ const transporter = nodemailer.createTransport({
   host: smtpHost,
   port: smtpPort,
   secure: process.env.SMTP_PORT === '465',
+  // Prevent hanging SMTP calls that lead to gateway 504 timeouts.
+  connectionTimeout: Number(process.env.SMTP_CONNECTION_TIMEOUT_MS) || 10000,
+  greetingTimeout: Number(process.env.SMTP_GREETING_TIMEOUT_MS) || 10000,
+  socketTimeout: Number(process.env.SMTP_SOCKET_TIMEOUT_MS) || 15000,
   auth: {
     user: smtpUser,
     pass: smtpPass,
@@ -24,7 +28,17 @@ if (smtpUser && smtpPass) {
 const FROM = process.env.SMTP_FROM || process.env.SMTP_EMAIL || process.env.SMTP_USER || 'noreply@bestofids.com';
 
 const INQUIRY_TO = 'bestof.ids30@gmail.com';
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || INQUIRY_TO;
+const DEFAULT_FORM_RECEIVER_PLACEHOLDERS = new Set(['admin@gmail.com', 'admin@example.com', '']);
+
+function resolveFormRecipient() {
+  // Dedicated receiver for website form submissions.
+  // Do NOT use ADMIN_EMAIL here (that can be reserved for panel login identity).
+  const configured = String(process.env.FORM_RECEIVER_EMAIL || process.env.CONTACT_RECEIVER_EMAIL || '').trim();
+  if (!configured || DEFAULT_FORM_RECEIVER_PLACEHOLDERS.has(configured.toLowerCase())) {
+    return INQUIRY_TO;
+  }
+  return configured;
+}
 
 /**
  * Send OTP email for password reset.
@@ -209,14 +223,33 @@ async function sendInquiryEmail(data, type) {
     'This email was sent from Best of IDs website contact form.',
   ].filter(Boolean).join('\n');
 
-  await transporter.sendMail({
-    from: `"Best of IDs" <no-reply@bestofids.in>`,
-    to: ADMIN_EMAIL,
-    replyTo: data.email || undefined,
-    subject,
-    text,
-    html: generateEmailTemplate(data, type),
-  });
+  const formRecipient = resolveFormRecipient();
+  try {
+    const info = await transporter.sendMail({
+      from: `"Best of IDs" <${FROM}>`,
+      to: formRecipient,
+      replyTo: data.email || undefined,
+      subject,
+      text,
+      html: generateEmailTemplate(data, type),
+    });
+    console.log('[SMTP] Inquiry email sent:', {
+      type,
+      to: formRecipient,
+      messageId: info?.messageId || 'n/a',
+      accepted: info?.accepted || [],
+      rejected: info?.rejected || [],
+    });
+  } catch (err) {
+    console.error('[SMTP] Inquiry email send failed:', {
+      type,
+      to: formRecipient,
+      message: err?.message,
+      code: err?.code,
+      response: err?.response,
+    });
+    throw err;
+  }
 }
 
 /**
