@@ -51,7 +51,7 @@ async function start() {
   await verifyEmailConnection();
 
   const app = express();
-  const PORT = process.env.PORT || 5000;
+  const PORT = process.env.PORT || 5005;
 
   // Allow frontend origin(s) - support dev (3000/4173) and preview (4173)
   const allowedOrigins = [
