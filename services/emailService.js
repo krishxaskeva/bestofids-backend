@@ -1,31 +1,4 @@
-const nodemailer = require('nodemailer');
-
-const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
-const smtpPort = Number(process.env.SMTP_PORT) || 587;
-const smtpUser = process.env.SMTP_USER || process.env.SMTP_EMAIL;
-const smtpPass = process.env.SMTP_PASS || process.env.SMTP_PASSWORD;
-
-const transporter = nodemailer.createTransport({
-  host: smtpHost,
-  port: smtpPort,
-  secure: process.env.SMTP_PORT === '465',
-  // Prevent hanging SMTP calls that lead to gateway 504 timeouts.
-  connectionTimeout: Number(process.env.SMTP_CONNECTION_TIMEOUT_MS) || 10000,
-  greetingTimeout: Number(process.env.SMTP_GREETING_TIMEOUT_MS) || 10000,
-  socketTimeout: Number(process.env.SMTP_SOCKET_TIMEOUT_MS) || 15000,
-  auth: {
-    user: smtpUser,
-    pass: smtpPass,
-  },
-});
-
-if (smtpUser && smtpPass) {
-  console.log('[SMTP] Configured — host:', smtpHost, 'port:', smtpPort, 'user:', smtpUser);
-} else {
-  console.warn('[SMTP] Not configured — SMTP_USER/SMTP_EMAIL or SMTP_PASS/SMTP_PASSWORD missing. Password reset and contact emails will fail.');
-}
-
-const FROM = process.env.SMTP_FROM || process.env.SMTP_EMAIL || process.env.SMTP_USER || 'noreply@bestofids.com';
+const { sendEmail, verifySendpulseConnection } = require('./sendpulseService');
 
 const INQUIRY_TO = 'info@bestofids.in';
 const DEFAULT_FORM_RECEIVER_PLACEHOLDERS = new Set(['admin@gmail.com', 'admin@example.com', '']);
@@ -65,13 +38,7 @@ async function sendPasswordResetOtp(to, otp) {
 
   const text = `Hello,\n\nYour OTP for resetting your password is: ${otp}\n\nThis OTP is valid for 10 minutes.\n\nBest of IDS Team`;
 
-  await transporter.sendMail({
-    from: FROM,
-    to,
-    subject,
-    text,
-    html,
-  });
+  await sendEmail({ to, subject, text, html });
 }
 
 function escapeHtml(value) {
@@ -225,27 +192,23 @@ async function sendInquiryEmail(data, type) {
 
   const formRecipient = resolveFormRecipient();
   try {
-    const info = await transporter.sendMail({
-      from: `"Best of IDs" <${FROM}>`,
+    const info = await sendEmail({
       to: formRecipient,
-      replyTo: data.email || undefined,
       subject,
       text,
       html: generateEmailTemplate(data, type),
     });
-    console.log('[SMTP] Inquiry email sent:', {
+    console.log('[SendPulse] Inquiry email sent:', {
       type,
       to: formRecipient,
-      messageId: info?.messageId || 'n/a',
-      accepted: info?.accepted || [],
-      rejected: info?.rejected || [],
+      result: info,
     });
   } catch (err) {
-    console.error('[SMTP] Inquiry email send failed:', {
+    console.error('[SendPulse] Inquiry email send failed:', {
       type,
       to: formRecipient,
       message: err?.message,
-      code: err?.code,
+      code: err?.statusCode || err?.code,
       response: err?.response,
     });
     throw err;
@@ -253,20 +216,11 @@ async function sendInquiryEmail(data, type) {
 }
 
 /**
- * Verify SMTP connection (call on startup to confirm email is working).
+ * Verify SendPulse API connectivity (call on startup to confirm email is working).
  * @returns {Promise<void>}
  */
 async function verifyEmailConnection() {
-  if (!smtpUser || !smtpPass) {
-    console.log('[SMTP] Skip verify — not configured');
-    return;
-  }
-  try {
-    await transporter.verify();
-    console.log('[SMTP] Connection verified — ready to send mail');
-  } catch (err) {
-    console.error('[SMTP] Connection verify failed:', err.message);
-  }
+  await verifySendpulseConnection();
 }
 
 module.exports = { sendPasswordResetOtp, sendInquiryEmail, verifyEmailConnection, generateEmailTemplate };

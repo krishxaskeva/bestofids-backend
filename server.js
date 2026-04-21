@@ -43,7 +43,7 @@ async function start() {
   console.log('--- Integrations ---');
   console.log('MongoDB:    connected');
   console.log('Cloudinary:', process.env.CLOUDINARY_CLOUD_NAME ? 'configured' : 'not configured');
-  console.log('SMTP:      ', process.env.SMTP_USER || process.env.SMTP_EMAIL ? (process.env.SMTP_PASS || process.env.SMTP_PASSWORD ? 'configured' : 'missing password') : 'not configured');
+  console.log('SendPulse: ', process.env.SENDPULSE_CLIENT_ID && process.env.SENDPULSE_CLIENT_SECRET ? 'configured' : 'not configured');
   console.log('Razorpay:  ', process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET ? 'configured' : 'not configured');
   console.log('JWT:       ', process.env.JWT_SECRET ? 'configured' : 'not set');
   console.log('-------------------');
