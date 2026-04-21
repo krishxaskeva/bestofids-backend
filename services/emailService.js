@@ -27,7 +27,7 @@ if (smtpUser && smtpPass) {
 
 const FROM = process.env.SMTP_FROM || process.env.SMTP_EMAIL || process.env.SMTP_USER || 'noreply@bestofids.com';
 
-const INQUIRY_TO = 'bestof.ids30@gmail.com';
+const INQUIRY_TO = 'info@bestofids.in';
 const DEFAULT_FORM_RECEIVER_PLACEHOLDERS = new Set(['admin@gmail.com', 'admin@example.com', '']);
 
 function resolveFormRecipient() {
